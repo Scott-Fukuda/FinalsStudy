@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Turn lecture slides into flashcards and study them hands-free.">
+<meta name="theme-color" content="#0f1513">
+<title>Slide Deck Flashcards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311706b'/%3E%3Crect x='7' y='9' width='18' height='13' rx='2.5' fill='%23fdfdfb'/%3E%3Crect x='10' y='6' width='18' height='13' rx='2.5' fill='%23d9a21b' opacity='.9'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="topbar">
+  <h1 class="wordmark">Slide&nbsp;Deck <span>Flashcards</span></h1>
+  <div class="topbar-right">
+    <span class="stat" id="stat-due" title="Cards switched on right now">0 cards on</span>
+    <button type="button" class="icon-btn" id="btn-settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 13.5a7.9 7.9 0 0 0 0-3l1.7-1.3-1.9-3.3-2 .8a7.7 7.7 0 0 0-2.6-1.5L14.3 3h-3.8l-.3 2.2a7.7 7.7 0 0 0-2.6 1.5l-2-.8L3.7 9.2 5.4 10.5a7.9 7.9 0 0 0 0 3L3.7 14.8l1.9 3.3 2-.8a7.7 7.7 0 0 0 2.6 1.5l.3 2.2h3.8l.3-2.2a7.7 7.7 0 0 0 2.6-1.5l2 .8 1.9-3.3-1.7-1.3Z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ───────────────────────── STUDY ───────────────────────── -->
+  <section class="view" id="view-study" aria-label="Study">
+    <div class="study-head">
+      <div class="progress" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="study-meta">
+        <span id="study-position">–</span>
+        <span class="deck-tag" id="study-source"></span>
+      </div>
+    </div>
+
+    <div class="card-stage" id="card-stage">
+      <article class="card" id="card" tabindex="0" role="button" aria-live="polite">
+        <div class="card-face card-front">
+          <span class="kind-chip" id="card-kind">term</span>
+          <p class="card-q" id="card-q">Loading…</p>
+          <span class="flip-hint">tap, or press space, to flip</span>
+        </div>
+        <div class="card-face card-back">
+          <p class="card-a" id="card-a"></p>
+        </div>
+      </article>
+
+      <div class="empty-state" id="study-empty" hidden>
+        <h2>Nothing switched on yet</h2>
+        <p id="study-empty-msg">Paste a slide deck in <strong>Add</strong> and this fills up with flashcards.</p>
+        <button type="button" class="btn btn-primary" data-goto="add">Add slides</button>
+      </div>
+    </div>
+
+    <div class="study-controls" id="study-controls">
+      <button type="button" class="btn grade grade-again" id="btn-again">
+        <span class="grade-key">1</span> Again
+      </button>
+      <button type="button" class="btn btn-flip" id="btn-flip">Flip</button>
+      <button type="button" class="btn grade grade-good" id="btn-good">
+        <span class="grade-key">2</span> Got it
+      </button>
+    </div>
+
+    <div class="study-foot">
+      <button type="button" class="link-btn" id="btn-speak" aria-pressed="false">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Read aloud
+      </button>
+      <button type="button" class="link-btn" id="btn-handsfree" aria-pressed="false">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M8 5v14l11-7-11-7Z"/></svg>
+        Hands-free
+      </button>
+      <button type="button" class="link-btn" id="btn-edit-card">Edit card</button>
+      <button type="button" class="link-btn" id="btn-shuffle">Reshuffle</button>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── ADD ───────────────────────── -->
+  <section class="view" id="view-add" aria-label="Add slides" hidden>
+    <div class="pane">
+      <h2 class="pane-title">Add a slide deck</h2>
+
+      <div class="field">
+        <label for="add-class">Class</label>
+        <div class="row">
+          <select id="add-class"></select>
+          <button type="button" class="btn btn-quiet" id="btn-new-class">New class</button>
+        </div>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="file-input" multiple accept=".txt,.md,.markdown,.pptx,.pdf,.docx,.csv,.json,.html,.htm,.rtf,.key,.vtt,.srt" hidden>
+        <input type="file" id="folder-input" multiple hidden webkitdirectory directory>
+        <p class="dz-title">Drop slide files or a whole folder here</p>
+        <p class="dz-sub">.pptx · .pdf · .docx · .txt · .md — one deck per file</p>
+        <div class="row row-center">
+          <button type="button" class="btn btn-quiet" id="btn-pick-files">Choose files</button>
+          <button type="button" class="btn btn-quiet" id="btn-pick-folder">Choose a folder</button>
+        </div>
+      </div>
+
+      <div class="or">or paste the text</div>
+
+      <div class="field">
+        <label for="paste-title">Deck name</label>
+        <input type="text" id="paste-title" placeholder="Lecture 9 — Memory Hierarchy" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="paste-text">Slide text</label>
+        <textarea id="paste-text" rows="9" placeholder="Paste everything from the slide deck. Titles, bullets, definitions — it all helps."></textarea>
+      </div>
+
+      <div class="field field-inline">
+        <label for="cards-per-deck">Cards per deck</label>
+        <input type="number" id="cards-per-deck" min="1" max="40" step="1" value="5">
+        <span class="hint" id="engine-label"></span>
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="btn-make">Make flashcards</button>
+        <button type="button" class="link-btn" id="btn-import">Import JSON</button>
+      </div>
+
+      <p class="status" id="add-status" role="status"></p>
+
+      <div class="review" id="review" hidden>
+        <h3 class="review-title">Check these over <span class="count" id="review-count"></span></h3>
+        <p class="review-sub">Edit anything that reads wrong, drop what you don't need, then save.</p>
+        <div id="review-list"></div>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="btn-save-deck">Save deck</button>
+          <button type="button" class="btn btn-quiet" id="btn-add-blank">Add a card</button>
+          <button type="button" class="link-btn" id="btn-discard">Discard</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── CLASSES ───────────────────────── -->
+  <section class="view" id="view-classes" aria-label="Classes" hidden>
+    <div class="pane">
+      <h2 class="pane-title">Classes</h2>
+      <p class="pane-sub">Switch a class off to keep it out of the study queue. Drag a deck onto another class to move it, or drop files straight onto a class.</p>
+      <div id="class-list"></div>
+      <button type="button" class="btn btn-quiet wide" id="btn-new-class-2">New class</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Views">
+  <button type="button" class="tab is-on" data-goto="study" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="15" height="11" rx="2"/><rect x="6" y="3" width="15" height="11" rx="2" opacity=".55"/></svg>
+    Study
+  </button>
+  <button type="button" class="tab" data-goto="add">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    Add
+  </button>
+  <button type="button" class="tab" data-goto="classes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    Classes
+  </button>
+</nav>
+
+<!-- ───────────────────────── SETTINGS SHEET ───────────────────────── -->
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet-scrim" data-close-sheet></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <h2 id="sheet-title">Settings</h2>
+      <button type="button" class="icon-btn" data-close-sheet aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="field">
+      <label for="set-order">Card order</label>
+      <select id="set-order">
+        <option value="smart">Smart — weakest cards first</option>
+        <option value="shuffle">Shuffle</option>
+        <option value="sequential">Deck order</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="set-front">Show first</label>
+      <select id="set-front">
+        <option value="q">Question side</option>
+        <option value="a">Answer side</option>
+        <option value="mix">Mix both ways</option>
+      </select>
+    </div>
+
+    <div class="field field-inline">
+      <label for="set-gap">Hands-free pause</label>
+      <input type="number" id="set-gap" min="1" max="20" step="1" value="4">
+      <span class="hint">seconds before the answer</span>
+    </div>
+
+    <div class="field field-inline">
+      <label for="set-rate">Speaking speed</label>
+      <input type="range" id="set-rate" min="0.6" max="1.6" step="0.05" value="1">
+      <span class="hint" id="rate-label">1.00×</span>
+    </div>
+
+    <hr>
+
+    <h3 class="sub-h">Card writing</h3>
+    <p class="hint block">Without a key, cards are pulled out of the slide text on your device — no network, nothing leaves the browser. Add an Anthropic API key and Claude writes them instead, which reads much better on dense slides. The key is stored only in this browser.</p>
+    <div class="field">
+      <label for="set-key">Anthropic API key <span class="opt">optional</span></label>
+      <input type="password" id="set-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="set-model">Model</label>
+      <select id="set-model">
+        <option value="claude-opus-5-5">Claude Opus 5.5 — best cards</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — faster</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5 — cheapest</option>
+      </select>
+    </div>
+    <p class="status" id="key-status" role="status"></p>
+    <div class="row">
+      <button type="button" class="btn btn-quiet" id="btn-test-key">Test key</button>
+    </div>
+
+    <hr>
+
+    <h3 class="sub-h">Your library</h3>
+    <div class="row">
+      <button type="button" class="btn btn-quiet" id="btn-export">Export everything</button>
+      <button type="button" class="btn btn-quiet" id="btn-import-2">Import JSON</button>
+    </div>
+    <p class="hint block" id="lib-stats"></p>
+    <div class="row">
+      <button type="button" class="link-btn danger" id="btn-reset-progress">Reset all progress</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────────────────── IMPORT SHEET ───────────────────────── -->
+<div class="sheet-wrap" id="import-sheet" hidden>
+  <div class="sheet-scrim" data-close-import></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div class="sheet-head">
+      <h2 id="import-title">Import JSON</h2>
+      <button type="button" class="icon-btn" data-close-import aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <p class="hint block">Paste a full export to restore your library, or a deck in this shape to add one:</p>
+    <pre class="code-sample">{"title":"Lecture 9","class":"CS 4410",
+ "cards":[{"q":"What is a page fault?",
+           "a":"A trap raised when a referenced page isn't resident in memory."}]}</pre>
+    <textarea id="import-text" rows="10" placeholder="Paste JSON here"></textarea>
+    <p class="status" id="import-status" role="status"></p>
+    <div class="row">
+      <button type="button" class="btn btn-primary" id="btn-do-import">Import</button>
+      <input type="file" id="import-file" accept=".json" hidden>
+      <button type="button" class="btn btn-quiet" id="btn-import-file">Choose a .json file</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/store.js"></script>
+<script src="js/extract.js"></script>
+<script src="js/generate.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
