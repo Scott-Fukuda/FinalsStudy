@@ -104,3 +104,29 @@ js/extract.js     text out of pptx / pdf / docx / captions / plain files
 js/generate.js    the two card writers
 js/app.js         views, study session, speech, drag and drop
 ```
+
+## Generating cards with an open-weight model (NVIDIA)
+
+NVIDIA's API (`https://integrate.api.nvidia.com/v1`) is OpenAI-compatible, but it
+returns no `Access-Control-Allow-Origin` header, so a browser **cannot** call it
+from this page — the request is blocked before it leaves. It therefore runs as a
+prep step on your own machine, which also keeps the key out of a web page:
+
+```sh
+export NVIDIA_API_KEY=nvapi-...              # from build.nvidia.com
+node tools/make-cards.mjs ~/Desktop/ECON\ 1110 --n 5
+```
+
+One API request per slide deck. Each folder becomes a class, each file a deck.
+It writes `cards.json`; open the app, Settings → Import, and pick that file.
+
+- `--dry-run` reports what it found and costs nothing.
+- `--model ID` picks another model (default `nvidia/nemotron-3-ultra-550b-a55b`;
+  `nvidia/nemotron-3.5-lightning-30b-a3b` is the fast, cheap one). Current list:
+  `curl -s https://integrate.api.nvidia.com/v1/models`
+- Reads `.pptx`, `.docx`, `.txt`, `.md`, `.vtt`, `.srt`. For PDFs, drop them on
+  the app instead — it extracts PDF text in the browser.
+
+The in-app generators are unchanged: the local heuristic engine, and the
+optional Claude key, which does work from the browser because Anthropic sends
+CORS headers for direct browser access.
