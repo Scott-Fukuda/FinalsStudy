@@ -105,28 +105,19 @@ js/generate.js    the two card writers
 js/app.js         views, study session, speech, drag and drop
 ```
 
-## Generating cards with an open-weight model (NVIDIA)
+## Getting cards in
 
-NVIDIA's API (`https://integrate.api.nvidia.com/v1`) is OpenAI-compatible, but it
-returns no `Access-Control-Allow-Origin` header, so a browser **cannot** call it
-from this page — the request is blocked before it leaves. It therefore runs as a
-prep step on your own machine, which also keeps the key out of a web page:
+Two ways:
 
-```sh
-export NVIDIA_API_KEY=nvapi-...              # from build.nvidia.com
-node tools/make-cards.mjs ~/Desktop/ECON\ 1110 --n 5
-```
+1. **Drop slides on the app** (Add tab). It extracts text from `.pptx`, `.pdf`,
+   `.docx`, `.txt`/`.md` in the browser and builds cards with a local heuristic
+   engine — no key, no network, nothing leaves the device.
+2. **Have your own AI write them.** Hand it [FORMAT.md](FORMAT.md), or the
+   *Copy the instructions* button in Settings → Import, point it at your slides,
+   and import the JSON it produces. This is the better path for dense slides,
+   and it is the only one that fills in the expanded context shown on
+   **More context**.
 
-One API request per slide deck. Each folder becomes a class, each file a deck.
-It writes `cards.json`; open the app, Settings → Import, and pick that file.
-
-- `--dry-run` reports what it found and costs nothing.
-- `--model ID` picks another model (default `nvidia/nemotron-3-ultra-550b-a55b`;
-  `nvidia/nemotron-3.5-lightning-30b-a3b` is the fast, cheap one). Current list:
-  `curl -s https://integrate.api.nvidia.com/v1/models`
-- Reads `.pptx`, `.docx`, `.txt`, `.md`, `.vtt`, `.srt`. For PDFs, drop them on
-  the app instead — it extracts PDF text in the browser.
-
-The in-app generators are unchanged: the local heuristic engine, and the
-optional Claude key, which does work from the browser because Anthropic sends
-CORS headers for direct browser access.
+Cards carry an optional `answer_expanded` field: a short answer you grade
+yourself on, plus a fuller explanation revealed on demand (`m`, or the
+*More context* button). See [FORMAT.md](FORMAT.md) for the full field list.

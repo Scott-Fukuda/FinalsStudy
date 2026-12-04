@@ -141,14 +141,15 @@
 
   var queue = [];
   var pos = 0;
-  var flipped = false;
+  var flipped = false; moreOpen = false;
+  var moreOpen = false;
   var reviewed = 0;
   var flipSide = "q";
 
   function rebuild(keepCount) {
     queue = Store.buildQueue();
     pos = 0;
-    flipped = false;
+    flipped = false; moreOpen = false;
     if (!keepCount) { reviewed = 0; }
     renderStudy();
   }
@@ -209,6 +210,18 @@
     $("card-q").textContent = qText;
     $("card-a").textContent = aText;
 
+    /* The expanded answer is the card's own context, so it stays put when
+       the card is being shown back-to-front. */
+    var more = (item.card.more || "").trim();
+    var moreBtn = $("btn-more");
+    var morePanel = $("card-more");
+    moreBtn.hidden = !more;
+    morePanel.hidden = !more || !moreOpen;
+    morePanel.textContent = moreOpen ? more : "";
+    moreBtn.setAttribute("aria-expanded", moreOpen ? "true" : "false");
+    moreBtn.querySelector(".more-key").nextSibling.textContent =
+      moreOpen ? " Hide context" : " More context";
+
     var kind = $("card-kind");
     kind.textContent = flipSide === "a" ? "name it" : (item.card.kind || "term");
     kind.setAttribute("data-kind", item.card.kind || "term");
@@ -239,10 +252,21 @@
   function flip() {
     if (!currentItem()) { return; }
     flipped = !flipped;
+    if (!flipped) { moreOpen = false; }
     renderStudy();
     if (flipped && Store.state.settings.speak && !handsFree) {
       speak($("card-a").textContent);
     }
+  }
+
+  function toggleMore() {
+    var item = currentItem();
+    if (!item || !(item.card.more || "").trim()) { return; }
+    /* Asking for context implies you want to see the answer. */
+    if (!flipped) { flipped = true; }
+    moreOpen = !moreOpen;
+    renderStudy();
+    if (moreOpen) { $("card-more").scrollIntoView({ block: "nearest" }); }
   }
 
   function grade(correct) {
@@ -258,7 +282,7 @@
     } else {
       pos += 1;
     }
-    flipped = false;
+    flipped = false; moreOpen = false;
     renderStudy();
     if (handsFree) { handsFreeStep(); }
   }
@@ -266,14 +290,14 @@
   function next() {
     if (!currentItem()) { return; }
     pos += 1;
-    flipped = false;
+    flipped = false; moreOpen = false;
     renderStudy();
   }
 
   function prev() {
     if (pos === 0) { return; }
     pos -= 1;
-    flipped = false;
+    flipped = false; moreOpen = false;
     renderStudy();
   }
 
@@ -313,7 +337,7 @@
     if (!handsFree) { return; }
     var item = currentItem();
     if (!item) { stopHandsFree(); return; }
-    flipped = false;
+    flipped = false; moreOpen = false;
     renderStudy();
     var gap = Math.max(1, Number(Store.state.settings.gap) || 4) * 1000;
     speak($("card-q").textContent, function () {
@@ -917,6 +941,7 @@
 
     var fq = field("Question", "textarea", item.card.q, 3);
     var fa = field("Answer", "textarea", item.card.a, 5);
+    var fm = field("More context (optional)", "textarea", item.card.more || "", 5);
 
     var row = doc.createElement("div");
     row.className = "row";
@@ -935,6 +960,7 @@
     sheet.appendChild(where);
     sheet.appendChild(fq.wrap);
     sheet.appendChild(fa.wrap);
+    sheet.appendChild(fm.wrap);
     sheet.appendChild(row);
     wrap.appendChild(sheet);
     doc.body.appendChild(wrap);
@@ -956,7 +982,7 @@
         toast("Both sides need some text.");
         return;
       }
-      Store.updateCard(item.card.id, fq.input.value, fa.input.value);
+      Store.updateCard(item.card.id, fq.input.value, fa.input.value, fm.input.value);
       close();
       renderStudy();
       toast("Card saved.");
@@ -971,7 +997,7 @@
       var removedId = item.card.id;
       queue = queue.filter(function (q) { return q.card.id !== removedId; });
       if (pos >= queue.length) { pos = Math.max(0, queue.length - 1); }
-      flipped = false;
+      flipped = false; moreOpen = false;
       renderStudy();
       toast("Card deleted.");
     });
@@ -1063,6 +1089,12 @@
     $("btn-shuffle").addEventListener("click", function () { rebuild(); toast("Reshuffled."); });
     $("btn-edit-card").addEventListener("click", editCurrent);
 
+    /* The card itself flips on click, so keep this one to itself. */
+    $("btn-more").addEventListener("click", function (e) {
+      e.stopPropagation();
+      toggleMore();
+    });
+
     $("btn-speak").addEventListener("click", function () {
       if (!synth) { toast("This browser can't read cards aloud."); return; }
       var on = !Store.state.settings.speak;
@@ -1145,6 +1177,27 @@
       if (!t) { setStatus($("import-status"), "Paste some JSON first.", "err"); return; }
       doImport(t);
     });
+    $("btn-copy-spec").addEventListener("click", function () {
+      var text = $("spec-text").textContent;
+      var done = function () { toast("Instructions copied — paste them to your AI."); };
+      if (global.navigator.clipboard && global.navigator.clipboard.writeText) {
+        global.navigator.clipboard.writeText(text).then(done, selectSpec);
+      } else {
+        selectSpec();
+      }
+    });
+
+    /* No clipboard permission (or no API): select it so one keystroke copies. */
+    function selectSpec() {
+      var node = $("spec-text");
+      var range = doc.createRange();
+      range.selectNodeContents(node);
+      var sel = global.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      toast("Selected — press " + (/Mac/.test(global.navigator.platform) ? "\u2318C" : "Ctrl+C") + " to copy.");
+    }
+
     $("btn-import-file").addEventListener("click", function () { $("import-file").click(); });
     $("import-file").addEventListener("change", function (e) {
       var f = e.target.files && e.target.files[0];
@@ -1253,6 +1306,8 @@
           $("btn-speak").click(); break;
         case "h": case "H":
           $("btn-handsfree").click(); break;
+        case "m": case "M":
+          toggleMore(); break;
         case "e": case "E":
           editCurrent(); break;
         case "r": case "R":

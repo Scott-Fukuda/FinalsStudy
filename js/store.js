@@ -173,6 +173,53 @@
     commit();
   }
 
+  /* ── cards ───────────────────────────────────────────── */
+
+  var KINDS = { term: 1, concept: 1, idea: 1 };
+
+  function oneLine(v) {
+    return String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+  }
+
+  /* Keep paragraph breaks in the expanded answer, drop the rest. */
+  function block(v) {
+    return String(v == null ? "" : v)
+      .replace(/\r\n/g, "\n")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  /* Accepts both this app's own field names and the plain ones a model is
+     asked for in FORMAT.md, so a hand-written file imports as-is. */
+  function normCard(c) {
+    if (!c || typeof c !== "object") { return null; }
+    var q = oneLine(c.q || c.term || c.front || c.question || c.prompt);
+    var a = oneLine(c.a || c.answer || c.answer_short || c.answerShort || c.back);
+    if (!q || !a) { return null; }
+    var more = block(
+      c.more || c.answer_expanded || c.answerExpanded || c.expanded ||
+      c.context || c.detail || c.explanation || ""
+    );
+    var kind = oneLine(c.kind).toLowerCase();
+    return {
+      id: uid("c"),
+      q: q.slice(0, 400),
+      a: a.slice(0, 1200),
+      more: more.slice(0, 4000),
+      kind: KINDS[kind] ? kind : "term"
+    };
+  }
+
+  function normCards(list) {
+    var out = [];
+    (list || []).forEach(function (c) {
+      var card = normCard(c);
+      if (card) { out.push(card); }
+    });
+    return out;
+  }
+
   /* ── decks ───────────────────────────────────────────── */
 
   function addDeck(classId, title, cards, source) {
@@ -183,14 +230,7 @@
       source: source || "",
       created: Date.now(),
       on: true,
-      cards: cards.map(function (c) {
-        return {
-          id: uid("c"),
-          q: String(c.q).trim(),
-          a: String(c.a).trim(),
-          kind: c.kind || "term"
-        };
-      })
+      cards: normCards(cards)
     };
     state.decks.push(deck);
     commit();
@@ -240,13 +280,15 @@
     commit();
   }
 
-  function updateCard(cardId, q, a) {
+  function updateCard(cardId, q, a, more) {
     for (var i = 0; i < state.decks.length; i++) {
       var cards = state.decks[i].cards;
       for (var j = 0; j < cards.length; j++) {
         if (cards[j].id === cardId) {
           if (typeof q === "string" && q.trim()) { cards[j].q = q.trim(); }
           if (typeof a === "string" && a.trim()) { cards[j].a = a.trim(); }
+          /* The expanded answer is optional, so an empty string clears it. */
+          if (typeof more === "string") { cards[j].more = block(more).slice(0, 4000); }
           commit();
           return true;
         }
@@ -394,9 +436,64 @@
 
   /* Accepts a full export, a single deck, a bare array of cards, or a
      list of decks. Returns a short account of what came in. */
+  /* A flat list of rows — one per card, each naming its own course and
+     lecture — is the shape FORMAT.md asks a model for. Group it into
+     classes and decks, keeping the order the rows arrived in. */
+  function looksLikeRow(r) {
+    if (!r || typeof r !== "object" || Array.isArray(r.cards)) { return false; }
+    var hasFront = r.term || r.q || r.question || r.front || r.prompt;
+    var hasBack = r.answer || r.a || r.answer_short || r.answerShort || r.back;
+    var hasPlace = r.course || r.lecture || r.deck || r["class"] || r.className;
+    return !!(hasFront && hasBack && hasPlace);
+  }
+
+  function anyRows(list) {
+    if (!Array.isArray(list)) { return false; }
+    for (var i = 0; i < list.length; i++) {
+      if (looksLikeRow(list[i])) { return true; }
+    }
+    return false;
+  }
+
+  function importRows(list, added) {
+    var order = [];
+    var seen = {};
+
+    list.forEach(function (r) {
+      if (!normCard(r)) { return; }
+      var course = oneLine(r.course || r["class"] || r.className || r.subject) || "Imported";
+      var lecture = oneLine(r.lecture || r.deck || r.title || r.topic) || "Imported deck";
+      var key = course.toLowerCase() + "\u0000" + lecture.toLowerCase();
+      if (!seen[key]) {
+        seen[key] = { course: course, lecture: lecture, cards: [] };
+        order.push(seen[key]);
+      }
+      seen[key].cards.push(r);
+    });
+
+    order.forEach(function (g) {
+      var before = state.classes.length;
+      var cl = classByName(g.course);
+      if (state.classes.length > before) { added.classes += 1; }
+      var deck = addDeckQuiet(cl.id, g.lecture, g.cards, "");
+      added.decks += 1;
+      added.cards += deck.cards.length;
+    });
+
+    return added;
+  }
+
   function importJSON(text) {
     var data = JSON.parse(text);
     var added = { classes: 0, decks: 0, cards: 0 };
+
+    var rows = Array.isArray(data) ? data
+      : (data && Array.isArray(data.cards) ? data.cards : null);
+    if (anyRows(rows)) {
+      added = importRows(rows, added);
+      commit();
+      return added;
+    }
 
     if (Array.isArray(data)) {
       if (data.length && data[0] && (data[0].cards || data[0].title)) {
@@ -456,10 +553,8 @@
   }
 
   function addOne(d, added) {
-    var cards = (d.cards || []).filter(function (c) {
-      return c && c.q && c.a;
-    });
-    if (!cards.length) { return added; }
+    var cards = d.cards || [];
+    if (!normCards(cards).length) { return added; }
     var className = d["class"] || d.className || "Imported";
     var before = state.classes.length;
     var cl = classByName(className);
@@ -478,9 +573,7 @@
       source: source || "",
       created: Date.now(),
       on: true,
-      cards: (cards || []).filter(function (c) { return c && c.q && c.a; }).map(function (c) {
-        return { id: uid("c"), q: String(c.q).trim(), a: String(c.a).trim(), kind: c.kind || "term" };
-      })
+      cards: normCards(cards)
     };
     state.decks.push(deck);
     return deck;

@@ -45,6 +45,10 @@
         </div>
         <div class="card-face card-back">
           <p class="card-a" id="card-a"></p>
+          <button type="button" class="more-btn" id="btn-more" hidden aria-expanded="false">
+            <span class="more-key">m</span> More context
+          </button>
+          <div class="card-more" id="card-more" hidden></div>
         </div>
       </article>
 
@@ -253,11 +257,51 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <p class="hint block">Paste a full export to restore your library, or a deck in this shape to add one:</p>
-    <pre class="code-sample">{"title":"Lecture 9","class":"CS 4410",
- "cards":[{"q":"What is a page fault?",
-           "a":"A trap raised when a referenced page isn't resident in memory."}]}</pre>
-    <textarea id="import-text" rows="10" placeholder="Paste JSON here"></textarea>
+    <p class="hint block">Paste cards your own AI wrote, or a full export to restore your library.</p>
+
+    <details class="spec" id="spec">
+      <summary>The format — copy this to your AI</summary>
+      <div class="spec-body">
+        <div class="row row-tight">
+          <button type="button" class="btn btn-quiet btn-sm" id="btn-copy-spec">Copy the instructions</button>
+          <a class="link-btn" href="FORMAT.md" target="_blank" rel="noopener">Open FORMAT.md</a>
+        </div>
+        <pre class="code-sample spec-text" id="spec-text">Produce flashcards from these lecture slides.
+
+Return JSON only — no prose, no code fence. A flat array, one object per card:
+
+[
+  {
+    "course": "CS 4410",
+    "lecture": "Lecture 9 - Virtual memory",
+    "term": "What is a page fault?",
+    "answer": "A trap raised when a referenced page is not resident in memory.",
+    "answer_expanded": "The MMU finds no valid mapping for the virtual address and traps to the kernel, which locates the page, reads it in, updates the page table and restarts the faulting instruction.",
+    "kind": "concept"
+  }
+]
+
+Fields
+  course           Required. Becomes a class I can switch on and off.
+  lecture          Required. Becomes one deck inside that course.
+  term             Required. Front of the card: a term, or a question.
+  answer           Required. The short answer, one or two sentences.
+  answer_expanded  Optional. Fuller explanation, shown only when I ask for
+                   more context. Blank lines between paragraphs are fine.
+  kind             Optional: "term", "concept" or "idea".
+
+Rules
+  Flat array. Do not nest decks inside courses.
+  Rows may be in any order; rows sharing course + lecture become one deck.
+  Plain text only: no markdown, no bullet characters, no "see slide 4".
+  Only use what the slides actually say. Never invent facts or numbers.
+  Keep term under 110 characters and answer under 350.
+  Do not write two cards testing the same fact.
+  About 5 cards per lecture unless I say otherwise.</pre>
+      </div>
+    </details>
+
+    <textarea id="import-text" rows="10" placeholder="Paste the JSON your AI produced"></textarea>
     <p class="status" id="import-status" role="status"></p>
     <div class="row">
       <button type="button" class="btn btn-primary" id="btn-do-import">Import</button>
