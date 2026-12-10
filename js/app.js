@@ -1218,6 +1218,21 @@
       toast("Progress reset. Your cards are untouched.");
     });
 
+    $("btn-delete-all").addEventListener("click", function () {
+      var st = Store.stats();
+      if (!st.cards) { toast("There are no cards to delete."); return; }
+      var ok = global.confirm("Delete all " + plural(st.cards, "card") + " in " +
+        plural(st.decks, "deck") + "? Your classes stay, but this can't be undone — " +
+        "export first if you want a copy.");
+      if (!ok) { return; }
+      var removed = Store.removeAllCards();
+      Store.saveNow();
+      refreshSettings();
+      renderClasses();
+      rebuild();
+      toast("Deleted " + plural(removed, "card") + ".");
+    });
+
     /* add view */
     $("btn-new-class").addEventListener("click", function () { newClassFlow(); });
     $("btn-new-class-2").addEventListener("click", function () { newClassFlow(true); });

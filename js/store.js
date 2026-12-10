@@ -331,6 +331,17 @@
     return p;
   }
 
+  /* Wipe every card in the library: decks and all progress go with them,
+     but the classes stay so the structure survives a fresh start. */
+  function removeAllCards() {
+    var removed = 0;
+    state.decks.forEach(function (d) { removed += d.cards.length; });
+    state.decks = [];
+    state.progress = {};
+    commit();
+    return removed;
+  }
+
   function resetProgress() {
     state.progress = {};
     commit();
@@ -604,6 +615,7 @@
     setDeckOn: setDeckOn,
     moveDeck: moveDeck,
     removeDeck: removeDeck,
+    removeAllCards: removeAllCards,
     updateCard: updateCard,
     deckOfCard: deckOfCard,
     progressOf: progressOf,
